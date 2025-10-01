@@ -51,100 +51,24 @@ class MovimientoController extends Controller
         $periodoSolicitado = Carbon::create($year, $month, 1)->startOfMonth();
         Log::info("[getMovimientos] Solicitud para InsumoID: {$insumoId}, Almacen: {$almacenNombre}, Periodo Solicitado: {$periodoSolicitado->toDateString()}");
 
+        // Stock actual por lote (sin arrastre ni duplicación por fecha_guardado)
         $stockPorLoteActual = Almacen::where('idInsumo', $insumoId)
             ->where('zona', $almacenNombre)
-            ->where('fecha_guardado', $periodoSolicitado) // Compara con la columna 'periodo'
             ->get();
 
-
-        // 2. Si no hay stock para el período solicitado, intentar arrastrar del anterior
-        if ($periodoSolicitado->equalTo(Carbon::now()->startOfMonth())) { 
-        
-            if ($stockPorLoteActual->isEmpty()) {
-                Log::info("[getMovimientos] No se encontró stock para el periodo solicitado. Intentando arrastre...");
-
-                $periodoFuenteParaArrastre = null;
-
-                // Buscar último registro en el mismo año, meses anteriores
-                $ultimoRegistroMismoAno = Almacen::where('idInsumo', $insumoId)
-                    ->where('zona', $almacenNombre)
-                    ->where('fecha_guardado', '<', $periodoSolicitado) // Periodos anteriores al solicitado
-                    ->whereYear('fecha_guardado', $year)           // Dentro del mismo año solicitado
-                    ->orderBy('fecha_guardado', 'desc')            // El más reciente
-                    ->first();
-
-                if ($ultimoRegistroMismoAno) {
-                    $periodoFuenteParaArrastre = Carbon::parse($ultimoRegistroMismoAno->fecha_guardado)->startOfMonth();
-                    Log::info("[getMovimientos] Periodo fuente para arrastre encontrado en el mismo año: {$periodoFuenteParaArrastre->toDateString()}");
-                } else {
-                    // Si no hay en el mismo año, buscar último registro del año anterior
-                    $ultimoRegistroAnoAnterior = Almacen::where('idInsumo', $insumoId)
-                        ->where('zona', $almacenNombre)
-                        ->whereYear('fecha_guardado', $year - 1) // Del año anterior
-                        ->orderBy('fecha_guardado', 'desc')     // El mes más reciente de ese año anterior
-                        ->first();
-
-                    if ($ultimoRegistroAnoAnterior) {
-                        $periodoFuenteParaArrastre = Carbon::parse($ultimoRegistroAnoAnterior->fecha_guardado)->startOfMonth();
-                        Log::info("[getMovimientos] Periodo fuente para arrastre encontrado en año anterior: {$periodoFuenteParaArrastre->toDateString()}");
-                    }
-                }
-
-                // Si encontramos un período fuente, arrastramos los datos
-                if ($periodoFuenteParaArrastre) {
-                    $stockParaArrastrar = Almacen::where('idInsumo', $insumoId)
-                        ->where('zona', $almacenNombre)
-                        ->where('fecha_guardado', $periodoFuenteParaArrastre)
-                        ->get();
-
-                    if ($stockParaArrastrar->isNotEmpty()) {
-                        Log::info("[getMovimientos] Arrastrando " . $stockParaArrastrar->count() . " registros de lote desde {$periodoFuenteParaArrastre->toDateString()} hacia {$periodoSolicitado->toDateString()}");
-                        DB::transaction(function () use ($stockParaArrastrar, $insumoId, $almacenNombre, $periodoSolicitado) {
-                            foreach ($stockParaArrastrar as $itemStockAnterior) {
-                                // Usar updateOrCreate para evitar duplicados si esta lógica se ejecuta múltiples veces
-                                // y para asegurar que solo se actualice el stock si ya existe un placeholder.
-                                Almacen::updateOrCreate(
-                                    [ // Atributos para buscar el registro
-                                        'idInsumo'       => $insumoId,
-                                        'zona'            => $almacenNombre,
-                                        'lote'            => $itemStockAnterior->lote, // Arrastrar el lote
-                                        'fecha_guardado'         => $periodoSolicitado,      // Para el NUEVO período
-                                    ],
-                                    [ // Valores para establecer/actualizar
-                                        'cant_stock' => $itemStockAnterior->cant_stock, // Arrastrar el stock
-                                        // Otros campos de tu tabla Almacen que necesiten valor por defecto al crear
-                                    ]
-                                );
-                            }
-                        });
-                        // Después de crear, re-consultamos para obtener los datos del período solicitado
-                        $stockPorLoteActual = Almacen::where('idInsumo', $insumoId)
-                            ->where('zona', $almacenNombre)
-                            ->where('fecha_guardado', $periodoSolicitado)
-                            ->get();
-                        Log::info("[getMovimientos] Stock después del arrastre para el periodo solicitado:", $stockPorLoteActual->toArray());
-                    } else {
-                        Log::info("[getMovimientos] No hay datos de stock en el período fuente ({$periodoFuenteParaArrastre->toDateString()}) para arrastrar.");
-                    }
-                } else {
-                    Log::info("[getMovimientos] No se encontró ningún período fuente para el arrastre de stock.");
-                }
-            }
-        }
-
-        // 3. Obtener Movimientos del Mes (para el período solicitado)
-        $movimientos = MovimientoAlmacen::where('fk_insumos', $insumoId) // Ajusta 'fk_insumos' si es diferente
+        // Movimientos reales del mes solicitado
+        $movimientos = MovimientoAlmacen::where('fk_insumos', $insumoId)
                                 ->where('almacen', $almacenNombre)
                                 ->whereYear('fecha', $year)
                                 ->whereMonth('fecha', $month)
                                 ->orderBy('fecha', 'asc')
-                                ->orderBy('idMovimiento', 'asc') // Ajusta 'idMovimiento' si es diferente
+                                ->orderBy('idMovimiento', 'asc')
                                 ->get();
         Log::info("[getMovimientos] Movimientos del mes encontrados:", $movimientos->toArray());
 
         return response()->json([
             'movimientos' => $movimientos,
-            'stockPorLote' => $stockPorLoteActual // Esta variable ahora SIEMPRE contiene el stock del período solicitado
+            'stockPorLote' => $stockPorLoteActual
         ]);
 
     }
