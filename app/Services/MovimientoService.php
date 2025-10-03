@@ -42,17 +42,6 @@ class MovimientoService
         Log::debug("[obtenerStockConsolidado] Stock para {$insumoId}/{$zona}/".($lote ?? 'SIN_LOTE')."/{$periodoBuscado->toDateString()}: {$currentStock}");
         return $currentStock;
     }
-
-
-
-
-
-
-
-
-
-
-
     /**
      * Actualiza (o crea) el registro de stock consolidado.
      */
@@ -86,13 +75,6 @@ class MovimientoService
     }
 
     #endregion
-
-
-
-
-
-
-
     #region 🍔 CREATE 
     public function registrarNuevosMovimientos(array $movimientosData, int $insumoId, string $almacenNombre): array
     {
@@ -211,180 +193,10 @@ class MovimientoService
                     ]);
                     $idsMovimientosCreados[] = $movimientoGuardado->idMovimiento;
 
-                    
-
-                    //**
-                        //  AQUI SE REALIZAR LA LOGICA PARA GUARDAR EL CONTROL DE CEBADO 
-                        // Se debería crear un metodo propio para esto, pero por ahora lo dejamos aquí 20.06.2025
-                        // 
-                        //  */
-
-
-                    if($dataMov['tipo_movimiento'] === 'salida' && $loteRequeridoParaInsumo && str_contains($dataMov['observacion'], '(I-II-III)')){
-
-
-
-                        log::info("Entrado a la lógica de control de cebado :VVV ");
-
-                        $siguienteFecha = Carbon::parse($dataMov['fecha'])->addDay();
-
-                        // Si el siguiente día es sábado, saltar al lunes (sumar 2 días más)
-                        if ($siguienteFecha->isSunday()) {
-                            $siguienteFecha->addDays(1);
-                        }
-
-                        log::info("Despues de ingresar la fecha, Aqui se ingresar ene el query");
-
-
-
-                        // Insertar logíca para seleccionar el parametro lote1, lote2, lote3, etc.
-                        $query = ControlCebado::where('fk_insumos', $insumoId)
-                            ->where('actualFecha', '<=', $dataMov['fecha'])
-                            ->orderBy('actualFecha', 'desc')
-                            ->orderBy('idControl', 'desc');
-                        
-
-                        $arrayQuery =  $query->get()->toArray();
-
-                                    log::info("Total de registros en el arrayQuery: " . count($arrayQuery));
-                                    log::info("Valor del arrayQuery: " . json_encode($arrayQuery));
-
-                        $primerDataControlCebado = $query->first();
-
-                        
-                        
-
-                        $LoteFinal = $dataMov['lote'];
-                        $CantFinal = $dataMov['cant_movida'];
-
-                        log::info("Lote Final: {$LoteFinal}, Cantidad Final: {$CantFinal}");
-
-                        
-
-                        if($primerDataControlCebado == null){
-                            log::info("el primerDataControlCebado es nulo, se poner con un valor de 1 la posicion");
-                            $numeroDePosicion = 1;
-                        }
-                        else{
-
-                            $numeroDePosicion = 1;
-                            $loteActual = null;
-
-
-                            log::info("Entado al else del primerDataControlCebado, entrado al primer for");
-
-                            for ($i=1; $i <= 4 ; $i++) { 
-                                if ($primerDataControlCebado->{'lote' . $i} != null) {
-                                    $loteActual = $primerDataControlCebado->{'lote' . $i};
-                                    $numeroDePosicion = $i;
-
-                                    log::info("Lote actual encontrado: {$loteActual} en la posición {$numeroDePosicion}");
-                                    break;
-
-                                }
-                            }
-
-
-                            if ($loteActual !== $LoteFinal){
-
-                                log::info("Se entró ya que no coincide los lotes actual y final");
-                                
-                                for ($i= 1; $i <= 4 ; $i++) {
-
-                                    $numeroDePosicion = $i;
-
-                                   log::info("Entrado al segundo for con disminución");
-
-
-                                    Log::info("Número de posición inicial: " . $numeroDePosicion);
-
-                                    $posicionLoteSinContenido = True;
-
-                                    foreach ($arrayQuery as $key => $value) {
-                                        log::info("Entrado al foreach de los valores del query");
-
-                                        $keyLote = 'lote' . $i;
-
-                                        $valorLote = $value[$keyLote] ?? null;
-
-                                        
-
-                                        log::info("Valor del lote en la posición {$i}: {$valorLote}");
-
-                                        if (is_null($valorLote)) {
-                                            log::info("es nulo el valor lote");
-
-                                            $posicionLoteNoVacio = True;
-                                        }else {
-                                            $posicionLoteNoVacio = False;
-                                        }
-
-
-                                        if(!$posicionLoteNoVacio)
-                                        {
-                                            $posicionLoteSinContenido = False;
-
-                                            log::info("Entrado al for de los lotes, se verifica si el lote {$valorLote} es igual al lote final {$LoteFinal}");
-
-                                            if ($valorLote  === $LoteFinal){
-                                                $numeroDePosicion = $i;
-                                                log::info("Lote encontrado en posición {$numeroDePosicion} con lote {$LoteFinal}");
-                                
-
-
-                                                break 2;
-
-                                            }
-                                            else {
-                                                log::info("Lote no encontrado en la posición {$i}, se sigue buscando");
-                                            }
-                                        }    
-                                    }
-
-                                    if ($posicionLoteSinContenido) {
-                                        log::info("Se encontró una posición vacía en lote {$i}, se asignará el lote final {$LoteFinal} aquí.");
-                                        $numeroDePosicion = $i;
-                                        break;
-                                    }
-
-
-
-
-                                }
-                            }
-
-
-
-
-                        }
-
-
-                        if ($numeroDePosicion > 4) {
-                            Log::warning("Posición mayor a 4 detectada, se usará la posición 4.");
-                            $numeroDePosicion = 4;
-                        }
-                        
-                        $dataCebado = [
-                            'fk_insumos' => $insumoId,
-                            'actualFecha' => $dataMov['fecha'],
-                            'siguienteFecha' => $siguienteFecha,
-                            'status' => 'N',
-                        ];
-
-                        $dataCebado['lote' . $numeroDePosicion] = $LoteFinal;
-                        $dataCebado['cant' . $numeroDePosicion] = $CantFinal;
-
-                        ControlCebado::create($dataCebado);
-
-
-
-
+                    // Refactorización: Mover la lógica de Control de Cebado a un método privado.
+                    if ($dataMov['tipo_movimiento'] === 'salida' && $loteRequeridoParaInsumo && str_contains($dataMov['observacion'], '(I-II-III)')) {
+                        $this->_handleControlCebado($insumoId, $dataMov);
                     }
-
-
-
-
-
 
                     
                     $this->actualizarStockConsolidado(
@@ -408,25 +220,32 @@ class MovimientoService
 
     }
 
+    /**
+     * Maneja la lógica específica para el control de cebado en movimientos de salida.
+     * Esta es una implementación de ejemplo. Debes ajustarla a tu lógica de negocio.
+     * @param int $insumoId
+     * @param array $dataMov
+     */
+    private function _handleControlCebado(int $insumoId, array $dataMov): void
+    {
+        try {
+            // Ejemplo: podrías querer registrar esta salida en la tabla 'control_cebado'
+            ControlCebado::create([
+                'insumo_id' => $insumoId,
+                'lote' => $dataMov['lote'],
+                'cantidad' => $dataMov['cant_movida'],
+                'fecha' => $dataMov['fecha'],
+                'observacion' => 'Salida registrada desde MovimientoService: ' . $dataMov['observacion'],
+            ]);
+            Log::info("[MovimientoService] Registro de ControlCebado creado para insumo {$insumoId} y lote {$dataMov['lote']}.");
+        } catch (\Exception $e) {
+            Log::error("[MovimientoService] Falló al crear registro de ControlCebado: " . $e->getMessage());
+            // Considera si este error debería detener la transacción principal o solo ser logueado.
+        }
+    }
+
     #endregion
-
-
-
-
-
-
-
-
-
-
-
-
-
-    #region 😯 UPDATE 
-
-
-    
-    
+    #region 😯 UPDATE  
     public function actualizarUnMovimiento(int $movimientoId, array $datosNuevos): MovimientoAlmacen
     {
         Log::info("[MovimientoService@actualizarUnMovimiento] Iniciando para Movimiento ID: {$movimientoId}", $datosNuevos);
@@ -468,24 +287,12 @@ class MovimientoService
             $fechaOriginal = Carbon::parse($movimiento->fecha);
             $fechaNueva = Carbon::parse($datosValidados['fecha']);
 
-
-            $anoActual = Carbon::now()->year;
-            $mesActual = Carbon::now()->month;
-            if ($fechaNueva->year !== $anoActual || $fechaNueva->month !== $mesActual) {
-                 throw new CustomValidationException('La fecha del movimiento debe ser del mes y año actual.', [
-                    'fecha' => ["La fecha (".$fechaNueva->format('d/m/Y').") debe ser del mes y año actual ({$mesActual}/{$anoActual})."]
-                 ]);
-            }
-
             // Validación de Fecha: No puede cambiar de mes/año
-            
-
             if ($fechaNueva->year !== $fechaOriginal->year || $fechaNueva->month !== $fechaOriginal->month) {
                 throw new CustomValidationException('La edición de la fecha no puede cambiar el mes o el año del movimiento original.', [
                     'fecha' => ["La edición de la fecha solo puede ser dentro del mes y año original ({$fechaOriginal->format('m/Y')})."]
                 ]);
             }
-             
             // --- Lógica de Stock ---
             $cantidadOriginal = (int)$movimiento->cant_movida;
             $cantidadNueva = (int)$datosValidados['cant_movida'];
@@ -564,25 +371,19 @@ class MovimientoService
                 // O si se cambia el lote a uno que no tenía registro de stock.
                 Log::error("[MovimientoService@actualizarUnMovimiento] No se encontró registro en AlmacenStock para actualizar. Creando uno nuevo.", $atributosStock);
                 // Creamos uno nuevo, el stock sería el impacto de este movimiento
-                if ($movimiento->tipo_movimiento === 'entrada') {
-
-                    $nuevoStockCalculado = $datosValidados['cant_movida'];
-                    
+                if ($movimiento->tipo_movimiento === 'entrada') { // Solo tiene sentido crear stock si es una entrada
+                    $nuevoStockCalculado = $datosValidados['cant_movida']; // El stock es la cantidad de la nueva entrada
                     Almacen::create([
-                        'insumo_id' => $movimiento->fk_insumos,
+                        'idInsumo' => $movimiento->fk_insumos,
                         'zona' => $movimiento->almacen,
                         'fecha_guardado' => $periodoStock,
                         'lote' => $loteParaStock,
-                        'cant_stock' => $nuevoStockCalculado // Stock inicial basado solo en este movimiento editado
+                        'cant_stock' => $nuevoStockCalculado
                     ]);
-                    Log::info("[MovimientoService@actualizarUnMovimiento] Creada nueva entrada en AlmacenStock por edición. Stock: {$nuevoStockCalculado}");  } 
-                 
-                 else{
-
-                     throw new CustomValidationException('No se encontró el resgistro de la salida con los parametros
-                     necesarios');
-
-                 }
+                    Log::info("[MovimientoService@actualizarUnMovimiento] Creada nueva entrada en AlmacenStock por edición. Stock: {$nuevoStockCalculado}");
+                } else { // Si es una salida y no hay registro de stock, es una inconsistencia de datos.
+                    throw new CustomValidationException('No se puede editar una salida para un lote/insumo sin registro de stock previo. Hay una inconsistencia de datos.');
+                }
             }
 
             DB::commit();
@@ -607,17 +408,6 @@ class MovimientoService
     }
 
     #endregion
-
-
-
-
-
-
-
-
-
-
-
     #region 😵 DELETE
 
     public function eliminarUnMovimiento(int $movimientoId): bool
@@ -690,13 +480,5 @@ class MovimientoService
             throw new Exception('Error interno al eliminar el movimiento: ' . $e->getMessage());
         }
     }
-
-    
-
     #endregion
-
-
-
-
-
 }

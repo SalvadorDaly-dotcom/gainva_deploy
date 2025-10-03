@@ -33,7 +33,7 @@ class MovimientoController extends Controller
 
     public function getMovimientos(Request $request, $insumoId)
     {
-       $validator = Validator::make($request->all(), [
+    $validator = Validator::make($request->all(), [
             'year' => 'required|integer|min:2000|max:' . (now()->year + 5),
             'month' => 'required|integer|min:1|max:12',
             'almacen' => 'required|string|max:100',

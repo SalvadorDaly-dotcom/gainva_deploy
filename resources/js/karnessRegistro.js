@@ -11,6 +11,7 @@
 
 
 
+import Swal from 'sweetalert2';
 
 export default ( config ) => ({
     
@@ -39,6 +40,7 @@ export default ( config ) => ({
         // >> Datos de stock
         totalStock: 0,
         lotesConStock: [], // Aquí se guardarán los lotes con su stock
+        stockChart: null, // <-- NUEVO: Para guardar la instancia del gráfico
 
 
         // >> Estados de Carga
@@ -342,6 +344,8 @@ export default ( config ) => ({
                     this.totalStock = sumatotal;
                     this.lotesConStock = _lotesConStockTemp;
 
+                    this.updateChart(); // <-- NUEVO: Llamar a la función para actualizar el gráfico
+
                     console.log("[fetchMovimientos] Datos de movimientos y stock aplicados. Total stock:", this.totalStock);
                     console.log("[fetchMovimientos] Lotes con stock para salidas:", this.lotesConStock);
 
@@ -371,6 +375,48 @@ export default ( config ) => ({
             }
         },
 
+        /**
+         * NUEVO: Crea o actualiza el gráfico de stock por lote.
+         */
+        updateChart() {
+            if (!this.$refs.stockChartCanvas) {
+                console.error("El canvas para el gráfico ('stockChartCanvas') no fue encontrado.");
+                return;
+            }
+
+            const ctx = this.$refs.stockChartCanvas.getContext('2d');
+
+            // Destruir el gráfico anterior si existe para evitar conflictos
+            if (this.stockChart) {
+                this.stockChart.destroy();
+            }
+
+            // Preparar los datos para Chart.js
+            const labels = this.stockPorLoteData.map(item => item.lote || 'Sin Lote');
+            const data = this.stockPorLoteData.map(item => item.cant_stock);
+
+            // Crear el nuevo gráfico
+            this.stockChart = new Chart(ctx, {
+                type: 'bar', // Puedes cambiarlo a 'pie', 'doughnut', 'line', etc.
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Stock por Lote',
+                        data: data,
+                        backgroundColor: 'rgba(54, 162, 235, 0.6)', // Color de las barras
+                        borderColor: 'rgba(54, 162, 235, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        },
         //region Modales
 
         // --- Métodos para CRUD de Movimientos (Placeholders) ---

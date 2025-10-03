@@ -36,32 +36,26 @@ class KarnessList extends Component
 
     public function loadKarness()
     {
-        
-        if ($this->inventario == 'Total') {
-            $this->karness = Karness::with('insumos')->orderBy('idKarness')->get();
-        } 
-        elseif ($this->inventario == 'Principal') {
-            $this->karness = Karness::whereHas('insumos', function ($query) {
-                $query->where('almacenPrincipal', 'Y');
-            })->with(['insumos' => function ($query) {
-                $query->where('almacenPrincipal', 'Y');
-            }])->orderBy('idKarness')->get(); 
-            
-        } 
-        elseif ($this->inventario == 'Secundario') {
-            $this->karness = Karness::whereHas('insumos', function ($query) {
-                $query->where('almacenSegundo', 'Y');
-            })->with(['insumos' => function ($query) {
-                $query->where('almacenSegundo', 'Y');
-            }])->orderBy('idKarness')->get();
-        } 
-        else {
-            $this->karness = Karness::with('insumos')->orderBy('idKarness')->get();
+        $query = Karness::query();
+
+        // Definir la relación a cargar y la condición del filtro
+        $filtroAlmacen = null;
+        if ($this->inventario === 'Principal') {
+            $filtroAlmacen = 'almacenPrincipal';
+        } elseif ($this->inventario === 'Secundario') {
+            $filtroAlmacen = 'almacenSegundo';
         }
 
-        //dd($this->karness);
-        //$this->emit('refreshKarness');
-        //\Log::info('Inventario seleccionado desde loadKarness: ' . $this->inventario);
+        // Aplicar filtros si es necesario
+        if ($filtroAlmacen) {
+            $query->whereHas('insumos', fn($q) => $q->where($filtroAlmacen, 'Y'))
+                  ->with(['insumos' => fn($q) => $q->where($filtroAlmacen, 'Y')]);
+        } else {
+            // Para 'Total' o cualquier otro caso, solo cargar la relación sin filtrar
+            $query->with('insumos');
+        }
+
+        $this->karness = $query->orderBy('idKarness')->get();
     }
 
     public function render()
