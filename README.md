@@ -1,91 +1,122 @@
-# Proyecto Pagina_Gainva_v1
+# Pagina_Gainva_v1
 
-Este proyecto es una aplicación Laravel que utiliza Docker para su entorno de desarrollo.
+Este es el repositorio para la aplicación web "Pagina_Gainva_v1", desarrollada con Laravel y Livewire. La aplicación está diseñada para gestionar operaciones internas, incluyendo control de inventario, procesos de cebado, gestión de petitorios y un robusto sistema de autenticación y autorización de usuarios.
 
-## Requisitos Previos
+## Características
 
-Antes de comenzar, asegúrate de tener instalado lo siguiente:
+-   **Gestión de Usuarios:** Registro, login, roles y permisos (utilizando Spatie/laravel-permission).
+-   **Inventario:** Gestión de insumos y movimientos de almacén.
+-   **Control de Cebado:** Funcionalidad específica para el control de procesos de cebado.
+-   **Petitorios:** Sistema para la creación y gestión de peticiones.
+-   **Kardex:** Probable módulo para el seguimiento de inventario (basado en el modelo `Karness.php`).
+-   **API:** Rutas de API disponibles para la integración con otros servicios.
+-   **Livewire:** Interfaz de usuario dinámica y reactiva gracias a Livewire.
 
-*   **Docker Desktop:** Incluye Docker Engine y Docker Compose.
-    *   [Descargar Docker Desktop](https://www.docker.com/products/docker-desktop)
-*   **(Opcional pero recomendado en Windows) WSL 2:** Asegúrate de que Docker Desktop esté configurado para usar el backend de WSL 2 para un mejor rendimiento de los volúmenes.
+## Tecnologías Utilizadas
 
-## Configuración del Entorno
+-   **Backend:** PHP 8.x, Laravel 10.x
+-   **Frontend:** Livewire, Blade, Alpine.js, Tailwind CSS, JavaScript
+-   **Base de Datos:** MySQL (o similar, configurado vía `.env`)
+-   **Contenedorización:** Docker, Docker Compose
+-   **Control de Versiones:** Git
 
-1.  **Clonar el repositorio:**
+## Requisitos del Sistema
+
+-   Docker y Docker Compose instalados.
+-   Un navegador web moderno.
+
+## Configuración del Entorno de Desarrollo
+
+Para poner en marcha el proyecto, sigue los siguientes pasos:
+
+1.  **Clonar el Repositorio:**
     ```bash
-    git clone [URL_DE_TU_REPOSITORIO]
-    cd pagina_gainva
+    git clone <URL_DEL_REPOSITORIO>
+    cd Pagina_Gainva_v1/pagina_gainva
     ```
 
-2.  **Configurar el archivo `.env`:**
-    Copia el archivo de ejemplo `.env.example` a `.env` si aún no lo tienes:
+2.  **Configurar Variables de Entorno:**
+    Crea un archivo `.env` en la raíz del proyecto copiando el archivo `.env.example`:
     ```bash
     cp .env.example .env
     ```
-    Abre el archivo `.env` y asegúrate de que las variables de conexión a la base de datos coincidan con las configuraciones de Docker:
-    ```ini
+    Edita el archivo `.env` y configura las variables de entorno necesarias, especialmente las de la base de datos y la clave de la aplicación:
+    ```env
+    APP_NAME="Pagina_Gainva_v1"
+    APP_ENV=local
+    APP_KEY=
+    APP_DEBUG=true
+    APP_URL=http://localhost
+
     DB_CONNECTION=mysql
     DB_HOST=mysql
     DB_PORT=3306
     DB_DATABASE=laravel
-    DB_USERNAME=laravel
-    DB_PASSWORD=secret
-
-3.  **Configuración de PHP (opcional, si necesitas ajustes específicos):**
-    El archivo `.docker/php/php.init` contiene configuraciones PHP. Si necesitas realizar ajustes adicionales (por ejemplo, límites de memoria, tiempo de ejecución, etc.), edita este archivo. Ya incluye configuraciones comunes para desarrollo.
-
-## Ejecutar el Proyecto
-
-1.  **Asegúrate de que Docker Desktop esté en ejecución.**
-
-2.  **Detener y Limpiar (recomendado si tuviste problemas anteriores o quieres un inicio limpio):**
-    Si previamente habías levantado los contenedores y deseas una limpieza completa, incluyendo los volúmenes de datos de MySQL (lo que borrará la base de datos):
-    ```bash
-    docker-compose -f Docker-compose.yml down -v
-    ```
-    *Esto eliminará el volumen `dbdata` y la base de datos asociada. Úsalo con precaución.*
-
-3.  **Construir y Levantar los Contenedores:**
-    Desde la raíz del proyecto, ejecuta el siguiente comando:
-    ```bash
-    docker compose up -d --build
-    ```
-    *   `docker-compose -f Docker-compose.yml`: Especifica el archivo de configuración de Docker Compose.
-    *   `up`: Crea y levanta los servicios definidos.
-    *   `--build`: Fuerza la reconstrucción de las imágenes de los servicios (importante para aplicar cambios en `Dockerfile` o `php.init`).
-    *   `-d`: Ejecuta los contenedores en segundo plano.
-
-4.  **Ejecutar Migraciones y Seeders (después de levantar los contenedores):**
-    Una vez que los contenedores estén corriendo, puedes ejecutar las migraciones de la base de datos y los seeders para poblar datos:
-    ```bash
-    docker-compose -f Docker-compose.yml exec app php artisan migrate --seed
+    DB_USERNAME=root
+    DB_PASSWORD=
     ```
 
-5.  **Acceder a la Aplicación:**
-    Tu aplicación Laravel debería estar accesible en tu navegador en:
-    [http://localhost:8080](http://localhost:8080)
+3.  **Generar Clave de la Aplicación:**
+    ```bash
+    php artisan key:generate
+    ```
 
-## Comandos Útiles de Docker Compose
+4.  **Iniciar Contenedores Docker:**
+    Asegúrate de que Docker Daemon esté corriendo.
+    ```bash
+    docker-compose up -d --build
+    ```
 
-*   **Ver el estado de los servicios:**
+5.  **Instalar Dependencias de Composer:**
+    Ejecuta Composer dentro del contenedor de la aplicación:
     ```bash
-    docker-compose -f Docker-compose.yml ps
+    docker-compose exec app composer install
     ```
-*   **Ver los logs de un servicio (ej. `app`):**
+
+6.  **Ejecutar Migraciones y Seeders:**
     ```bash
-    docker-compose -f Docker-compose.yml logs -f app
+    docker-compose exec app php artisan migrate --seed
     ```
-*   **Ejecutar un comando dentro de un servicio (ej. `app`):**
+    Esto creará las tablas de la base de datos y ejecutará los seeders para poblar con datos iniciales (incluyendo roles y permisos).
+
+7.  **Instalar Dependencias de NPM y Compilar Assets:**
     ```bash
-    docker-compose -f Docker-compose.yml exec app bash
+    docker-compose exec app npm install
+    docker-compose exec app npm run dev
     ```
-    (Esto te dará una terminal dentro del contenedor `app`).
-*   **Detener los servicios:**
+    O para producción:
     ```bash
-    docker-compose -f Docker-compose.yml stop
+    docker-compose exec app npm run build
     ```
-*   **Detener y eliminar los servicios (manteniendo los volúmenes de datos):**
-    ```bash
-    docker-compose -f Docker-compose.yml down
-    ```
+
+8.  **Acceder a la Aplicación:**
+    La aplicación debería estar disponible en `http://localhost`.
+
+## Uso
+
+Una vez que la aplicación esté funcionando, puedes acceder a las diferentes secciones según los roles y permisos asignados a los usuarios.
+
+## Estructura del Proyecto
+
+-   `app/Http/Controllers`: Controladores de la aplicación.
+-   `app/Models`: Modelos de Eloquent para interactuar con la base de datos.
+-   `app/Livewire`: Componentes Livewire de la aplicación.
+-   `app/Services`: Lógica de negocio encapsulada en servicios.
+-   `database/migrations`: Migraciones de la base de datos.
+-   `database/seeders`: Seeders para poblar la base de datos.
+-   `resources/views`: Vistas Blade de la aplicación.
+-   `resources/js`: Archivos JavaScript.
+-   `resources/css`: Archivos CSS (Tailwind CSS).
+-   `routes`: Definiciones de rutas web y API.
+-   `config`: Archivos de configuración de Laravel.
+-   `public`: Archivos públicos (assets compilados, `index.php`).
+-   `Docker-compose.yml`: Configuración de Docker Compose para el entorno de desarrollo.
+-   `Dockerfile`: Dockerfile para la aplicación Laravel.
+
+## Contribución
+
+Las contribuciones son bienvenidas. Por favor, abre un "issue" o envía un "pull request" con tus mejoras.
+
+## Licencia
+
+Este proyecto está bajo la licencia MIT. Consulta el archivo `LICENSE.md` para más detalles.
