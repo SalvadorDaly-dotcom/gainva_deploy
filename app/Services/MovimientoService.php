@@ -38,17 +38,6 @@ class MovimientoService
         Log::debug("[obtenerStockActual] Stock para {$insumoId}/{$zona}/".($lote ?? 'SIN_LOTE').": {$currentStock}");
         return $currentStock;
     }
-
-
-
-
-
-
-
-
-
-
-
     /**
      * Actualiza (o crea si no existe) el registro de stock actual.
      */
@@ -334,6 +323,30 @@ class MovimientoService
             Log::info("Registro de ControlCebado creado para insumo {$insumoId} en la posición {$numeroDePosicion}.");
     }
 
+    /**
+     * Maneja la lógica específica para el control de cebado en movimientos de salida.
+     * Esta es una implementación de ejemplo. Debes ajustarla a tu lógica de negocio.
+     * @param int $insumoId
+     * @param array $dataMov
+     */
+    private function _handleControlCebado(int $insumoId, array $dataMov): void
+    {
+        try {
+            // Ejemplo: podrías querer registrar esta salida en la tabla 'control_cebado'
+            ControlCebado::create([
+                'insumo_id' => $insumoId,
+                'lote' => $dataMov['lote'],
+                'cantidad' => $dataMov['cant_movida'],
+                'fecha' => $dataMov['fecha'],
+                'observacion' => 'Salida registrada desde MovimientoService: ' . $dataMov['observacion'],
+            ]);
+            Log::info("[MovimientoService] Registro de ControlCebado creado para insumo {$insumoId} y lote {$dataMov['lote']}.");
+        } catch (\Exception $e) {
+            Log::error("[MovimientoService] Falló al crear registro de ControlCebado: " . $e->getMessage());
+            // Considera si este error debería detener la transacción principal o solo ser logueado.
+        }
+    }
+
     #endregion
 
 
@@ -411,7 +424,6 @@ class MovimientoService
                     'fecha' => ["La edición de la fecha solo puede ser dentro del mes y año original ({$fechaOriginal->format('m/Y')})."]
                 ]);
             }
-             
             // --- Lógica de Stock ---
             $cantidadOriginal = (int)$movimiento->cant_movida;
             $cantidadNueva = (int)$datosValidados['cant_movida'];
@@ -604,13 +616,5 @@ class MovimientoService
             throw new Exception('Error interno al eliminar el movimiento: ' . $e->getMessage());
         }
     }
-
-    
-
     #endregion
-
-
-
-
-
 }

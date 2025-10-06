@@ -31,7 +31,7 @@ Route::get('/', function () {
 
 //Route::view('/', 'welcome');
 
-Route::view('dashboard', 'dashboard')
+Route::get('dashboard', [InventarioController::class, 'dashboardIndex'])
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
 
@@ -42,6 +42,12 @@ Route::view('profile', 'profile')
 
 
 Route::group(['middleware' => 'auth'], function() {
+
+    // Endpoint para datos de insumos en dashboard
+    Route::get('dashboard/insumos-json', [InventarioController::class, 'insumosDashboard'])->name('dashboard.insumos-json');
+    Route::get('dashboard/kpis-json', [InventarioController::class, 'kpiDashboard'])->name('dashboard.kpis-json');
+    Route::get('dashboard/alertas-json', [InventarioController::class, 'alertasDashboard'])->name('dashboard.alertas-json');
+    Route::get('dashboard/vencimientos-json', [InventarioController::class, 'vencimientosDashboard'])->name('dashboard.vencimientos-json');
     Route::resource('users', UsuarioController::class)->except([
         'show'
     ])->middleware('permission:users.index');

@@ -23,6 +23,8 @@ class UsuarioController extends Controller
     public function index()
     {
         $users = User::all();
+        // Se recomienda paginar para mejor rendimiento con muchos usuarios.
+        $users = User::paginate(15); 
         return view('users.index', compact('users'));
     }
 
@@ -56,7 +58,7 @@ class UsuarioController extends Controller
             'name'      => $request->input('name'),
             'last_name' => $request->input('last_name'),
             'email'     => $request->input('email'),
-            'password'  => bcrypt($request->input('password'))
+            'password'  => Hash::make($request->input('password'))
         ]);
 
         //assign role
@@ -64,12 +66,11 @@ class UsuarioController extends Controller
 
         if($user){
             //redirect dengan pesan sukses
-            return redirect()->route('users.index')->with(['success' => 'Datos guardados exitosamente!']);
+            return redirect()->route('users.index')->with('success', '¡Datos guardados exitosamente!');
         }else{
             //redirect dengan pesan error
-            return redirect()->route('users.index')->with(['error' => 'No se pudieron guardar los datos!']);
+            return redirect()->route('users.index')->with('error', 'No se pudieron guardar los datos!');
         }
-
     }
 
     /**
@@ -113,7 +114,7 @@ class UsuarioController extends Controller
                 'name'      => $request->input('name'),
                 'last_name' => $request->input('last_name'),
                 'email'     => $request->input('email'),
-                'password'  => bcrypt($request->input('password'))
+                'password'  => Hash::make($request->input('password'))
             ]);
         }
 
@@ -122,10 +123,10 @@ class UsuarioController extends Controller
 
         if($user){
             //redirect dengan pesan sukses
-            return redirect()->route('users.index')->with(['success' => 'Datos actualizados exitosamente!']);
+            return redirect()->route('users.index')->with('success', '¡Datos actualizados exitosamente!');
         }else{
             //redirect dengan pesan error
-            return redirect()->route('users.index')->with(['error' => 'Los datos no se pudieron actualizar!']);
+            return redirect()->route('users.index')->with('error', 'Los datos no se pudieron actualizar!');
         }
     }
 
@@ -139,9 +140,9 @@ class UsuarioController extends Controller
 
 
         if($user){
-            return redirect()->route('users.index')->with(['success' => 'El usuario fue eliminado']);
+            return redirect()->route('users.index')->with('success', 'El usuario fue eliminado');
         }else{
-            return redirect()->route('users.index')->with(['error' => 'No se pudo eliminar!']);
+            return redirect()->route('users.index')->with('error', 'No se pudo eliminar!');
         }
     }
 }

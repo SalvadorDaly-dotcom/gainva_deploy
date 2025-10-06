@@ -1,4 +1,5 @@
 
+
 import '@fortawesome/fontawesome-free/css/all.min.css';
 import './bootstrap';
 import karnessRegistroData from './karnessRegistro';
@@ -7,6 +8,8 @@ import ControlCebadoData from './ControlCebado';
 import PetitorioList from './petitoriolist';
 import petitorioCrear from './petitorioCrear';
 import petitorioEdit from'./petitorioEditar';
+import Swal from 'sweetalert2';
+
 
 
 Alpine.data('karnessRegistro', karnessRegistroData);
