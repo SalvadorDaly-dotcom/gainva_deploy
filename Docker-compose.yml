@@ -1,3 +1,4 @@
+version: '3.8'
 
 services:
   app:
@@ -63,7 +64,6 @@ services:
 
 networks:
   laravel:
-
 
 volumes:
   dbdata:

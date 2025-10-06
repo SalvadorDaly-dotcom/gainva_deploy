@@ -31,7 +31,7 @@
 
            @can('control_cebado.index')
               <a href="{{ route('control_cebado.index') }}" class="flex items-center px-4 py-2 rounded hover:bg-green-800 {{ request()->routeIs('control_cebado.*') ? 'bg-green-800' : '' }}">
-               <i class="fas fa-file-alt mr-3"></i>
+               <i class="fas fa-clipboard-list mr-3"></i>
                <span x-show="sidebarExpanded">Control_Cebado</span>
               </a>
            @endcan
@@ -43,6 +43,7 @@
              </a>
            @endcan
 
+            <hr></hr>
 
            @can('users.index')
              <a href="{{ route('users.index') }}" class="flex items-center px-4 py-2 rounded hover:bg-green-800 {{ request()->routeIs('users.*') ? 'bg-green-800' : '' }}">
