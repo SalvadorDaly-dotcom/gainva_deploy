@@ -41,9 +41,14 @@ services:
     volumes:
       - .:/var/www/html
       - /var/www/html/node_modules
-    command: sh -c "npm install && npm run dev -- --host"
+    # ⬇️ COMANDO MODIFICADO: Usamos "--host 0.0.0.0" para que escuche en todas las interfaces
+    # Y ejecutamos "npm install" de forma separada del "npm run dev" para ser más limpios.
+    command: npm run dev -- --host 0.0.0.0
     ports:
-      - "5173:5173"
+      - "5173:5173" # Perfecto, esto mapea el puerto de Vite a tu máquina
+    # ⬇️ ¡Añade esta red para que esté en la misma red que app!
+    networks:
+      - laravel
 
   mysql:
     image: mysql:8.0

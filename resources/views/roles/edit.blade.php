@@ -1,39 +1,69 @@
 <x-app-layout>
+    
     <x-slot name="header">
-        <h1 class="text-xl font-semibold text-gray-800">Editar Rol</h1>
+        <div class="flex justify-between items-center py-6 border-b border-gray-100 max-w-7xl mx-auto sm:px-6 lg:px-8">
+            <h1 class="text-4xl font-extrabold text-gray-900 flex items-center gap-3">
+                <svg class="w-8 h-8 text-cyan-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                Editar Rol: <span class="text-cyan-700 capitalize">{{ $role->name }}</span>
+            </h1>
+        </div>
     </x-slot>
 
-    <div class="max-w-4xl mx-auto py-10">
-        <form action="{{ route('roles.update', $role->id) }}" method="POST">
-            @csrf
-            @method('PUT')
+    <div class="py-10">
+        <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
+            <div class="bg-white p-10 shadow-xl rounded-2xl border border-gray-100">
 
-            <div class="mb-4">
-                <label for="name" class="block font-medium text-sm text-gray-700">Nombre del Rol:</label>
-                <input type="text" name="name" id="name"
-                    value="{{ old('name', $role->name) }}"
-                    class="form-input rounded-md shadow-sm mt-1 block w-full"
-                    required>
-            </div>
+                <form action="{{ route('roles.update', $role->id) }}" method="POST" class="space-y-6">
+                    @csrf
+                    @method('PUT')
 
-            <div class="mb-4">
-                <label class="block font-medium text-sm text-gray-700 mb-2">Permisos:</label>
-                <div class="grid grid-cols-2 gap-2">
-                    @foreach($permissions as $permission)
-                        <label class="inline-flex items-center">
-                            <input type="checkbox" name="permissions[]" value="{{ $permission->id }}"
-                                {{ in_array($permission->id, $rolePermissions) ? 'checked' : '' }}
-                                class="form-checkbox text-indigo-600">
-                            <span class="ml-2">{{ $permission->name }}</span>
-                        </label>
-                    @endforeach
-                </div>
-            </div>
+                    <!-- Sección: Nombre del Rol -->
+                    <h2 class="text-2xl font-bold text-cyan-700 flex items-center gap-2 border-b pb-2">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.121 17.804A13.935 13.935 0 0112 16c2.5 0 4.938.835 6.879 2.196M12 12a4 4 0 100-8 4 4 0 000 8zm-2 9a2 2 0 100 4 2 2 0 000-4z"></path></svg>
+                        Identificador
+                    </h2>
+                    <div class="mb-6">
+                        <label for="name" class="block text-sm font-semibold text-gray-700 mb-2">Nombre Único del Rol</label>
+                        <input type="text" name="name" id="name"
+                            value="{{ old('name', $role->name) }}"
+                            class="w-full p-3 border border-gray-300 rounded-lg focus:ring-cyan-500 focus:border-cyan-500 transition shadow-sm"
+                            required>
+                    </div>
 
-            <div class="flex justify-end">
-                <a href="{{ route('roles.index') }}" class="bg-gray-600 text-white px-4 py-2 rounded mr-2">Cancelar</a>
-                <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded">Actualizar</button>
+                    <!-- Sección: Permisos -->
+                    <h2 class="text-2xl font-bold text-cyan-700 flex items-center gap-2 border-b pt-4 pb-2">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.238a9 9 0 11-12.63-2.614 9 9 0 0112.63 2.614z"></path></svg>
+                        Asignación de Permisos
+                    </h2>
+                    <div class="mb-6 bg-gray-50 p-6 rounded-lg border border-gray-200">
+                        <label class="block text-gray-700 font-semibold mb-4">Selecciona los permisos que este rol tendrá:</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                            @foreach($permissions as $permission)
+                                <label class="flex items-center space-x-3 bg-white px-4 py-3 rounded-xl border border-gray-200 shadow-sm transition-all duration-150 hover:border-cyan-500 hover:shadow-md cursor-pointer">
+                                    <input type="checkbox" name="permissions[]" value="{{ $permission->id }}"
+                                        {{ in_array($permission->id, $rolePermissions) ? 'checked' : '' }}
+                                        class="form-checkbox h-5 w-5 text-cyan-600 rounded border-gray-300 focus:ring-cyan-500">
+                                    <span class="text-sm font-medium text-gray-800">{{ $permission->name }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <!-- Botones -->
+                    <div class="flex justify-end gap-4 border-t pt-6">
+                        <a href="{{ route('roles.index') }}"
+                            class="px-6 py-3 bg-gray-200 hover:bg-gray-300 text-gray-800 font-extrabold rounded-lg shadow-md transition duration-200 flex items-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                            Cancelar
+                        </a>
+                        <button type="submit"
+                                class="inline-flex items-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-lg shadow-md transition duration-200">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                            Actualizar Rol
+                        </button>
+                    </div>
+                </form>
             </div>
-        </form>
+        </div>
     </div>
 </x-app-layout>
