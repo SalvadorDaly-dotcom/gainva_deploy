@@ -131,8 +131,7 @@ class PetitorioController extends Controller
      * Display the specified resource.
      */
     public function show(Petitorio $petitorio)
-    {
-        $petitorio->load('insumos'); // Carga la relación si la tienes definida
+    { // Carga la relación si la tienes definida
         // La lógica para obtener los lotes está encapsulada en el método privado
         $lotesConCantidadesPorInsumo = $this->getLotesParaPetitorio();
 
@@ -144,10 +143,27 @@ class PetitorioController extends Controller
      */
     public function edit(Petitorio $petitorio)
     {
-        $petitorio->load('insumos'); // Carga la relación si la tienes definida
-        $lotesConCantidadesPorInsumo = $this->getLotesParaPetitorio();
 
-        return view('petitorio.edit', compact('petitorio','lotesConCantidadesPorInsumo'));
+        $insumosControladosIds = Insumos::where('control_cebado', 'Y')->pluck('idInsumo')->toArray();
+
+        if (empty($insumosControladosIds)) {
+            Log::info("No insumos found with 'control_cebado' = 'Y'.");
+            $lotesConCantidadesPorInsumo = [];
+        } else {
+            // OPCIÓN A: Stock actual (sin filtrar por fecha)
+            $lotesConCantidades = Almacen::whereIn('idInsumo', $insumosControladosIds)
+                ->get(['idInsumo', 'lote', 'cant_stock']);
+
+            $lotesConCantidadesPorInsumo = [];
+            foreach ($lotesConCantidades as $item) {
+                $lotesConCantidadesPorInsumo[$item->idInsumo][] = [
+                    'lote' => $item->lote,
+                    'cantidad' => $item->cant_stock,
+                ];
+            }
+        }
+
+        return view('petitorio.edit', compact('petitorio', 'lotesConCantidadesPorInsumo'));
     }
 
     /**
@@ -252,7 +268,8 @@ class PetitorioController extends Controller
 
             $petitorio->delete();
 
-            return response()->json(['message' => 'El petitorio ha sido eliminado exitosamente.'], 200);
+            $listPetitorio = Petitorio::all();
+            return view('petitorio.index', compact('listPetitorio'));
 
         } catch (\Exception $e) {
             return response()->json(['message' => 'Error interno al intentar eliminar el petitorio: ' . $e->getMessage()], 500);
