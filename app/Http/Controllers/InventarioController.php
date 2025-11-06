@@ -13,32 +13,77 @@ use Illuminate\Support\Facades\DB;
 
 class InventarioController extends Controller
 {
+
+    public function update(){
+
+    }
     /**
      * Display a listing of the resource (Original para la vista 'inventario.index').
+     * 
+     * 
      */
+    public function updateInventario(Request $request, $idInventario) 
+    { 
+    
+        try {
+        
+        $Inventario = Inventario::where('idInsumo', $idInventario)->first();
+        
+        $request -> validate([
+            'cant_atencion' => 'sometimes|numeric|min:0',
+            'tipo_cantidad' => 'sometimes|in:d,s',
+        ]);
+
+        $Inventario->update($request->all());
+
+        return response()->json(['message' => 'Inventario actualizado correctamente.'], 200);
+
+            //code...
+        } catch (\Exception $e) {
+            return response()->json(['error' => 'Error al actualizar el inventario' . $e->getMessage()], 500);
+            
+
+        }
+
+       
+    }
+
+
+
+
     public function index()
     {
-        $fecha_actual = Carbon::now();
-        $year_actual = $fecha_actual->year;
-        $month_actual = $fecha_actual->month;
+        try {
 
-        // 1. Agrupar y sumar cant_stock por idInsumo
-        $stockPorInsumo = Almacen::select('idInsumo', DB::raw('SUM(cant_stock) as total_stock'))
-            ->whereYear('fecha_guardado', $year_actual)
-            ->whereMonth('fecha_guardado', $month_actual)
-            ->groupBy('idInsumo')
-            ->pluck('total_stock', 'idInsumo');
+            
+            $fecha_actual = Carbon::now();
+            $year_actual = $fecha_actual->year;
+            $month_actual = $fecha_actual->month;
 
-        // 2. Obtener todos los insumos del inventario (con nombre si hay relación)
-        $data = Inventario::with('insumos')->get()->map(function ($item) use ($stockPorInsumo) {
-            return [
-                'idInsumo'       => $item->idInsumo,
-                'Nombre'         => $item->insumos->Nombre ?? 'Sin nombre',
-                'cant_atencion'  =>  $item->cant_atencion,
-                'stock'  => $stockPorInsumo[$item->idInsumo] ?? 0,
-                'tipo_cantidad'  => $item->tipo_cantidad,
-            ];
-        });
+            // 1. Agrupar y sumar cant_stock por idInsumo
+            $stockPorInsumo = Almacen::select('idInsumo', DB::raw('SUM(cant_stock) as total_stock'))
+                ->whereYear('fecha_guardado', $year_actual)
+                ->whereMonth('fecha_guardado', $month_actual)
+                ->groupBy('idInsumo')
+                ->pluck('total_stock', 'idInsumo');
+
+            // 2. Obtener todos los insumos del inventario (con nombre si hay relación)
+            $data = Inventario::with('insumos')->get()->map(function ($item) use ($stockPorInsumo) {
+                return [
+                    'idInsumo'       => $item->idInsumo,
+                    'Nombre'         => $item->insumos->Nombre ?? 'Sin nombre',
+                    'cant_atencion'  =>  $item->cant_atencion,
+                    'stock'  => $stockPorInsumo[$item->idInsumo] ?? 0,
+                    'tipo_cantidad'  => $item->tipo_cantidad,
+                ];
+            });
+
+
+        } catch (\Exception $e) {
+            // Manejo de errores (por ejemplo, registro en logs)
+            $data = [];
+            return response()->json(['error' => 'Error al obtener los inventarios'], 500);
+        }
 
         return view('inventario.index', compact('data'));
     }
@@ -246,11 +291,9 @@ class InventarioController extends Controller
         return response()->json($vencimientos);
     }
     
-    // Los demás métodos (create, store, show, edit, update, destroy) se mantienen iguales...
+
     public function create() { /* ... */ }
     public function store(Request $request) { /* ... */ }
     public function show(string $id) { /* ... */ }
-    public function edit(string $id) { /* ... */ }
-    public function update(Request $request, string $id) { /* ... */ }
     public function destroy(string $id) { /* ... */ }
 }

@@ -17,6 +17,8 @@ export default (config) => ({
 
 
         const lotes = config.loteConCantidades[item.idProducto] || [];
+
+        console.log('Lotes disponibles para el producto:', lotes);
         
         this.lotesSeleccionados = lotes.map(l => ({
             lote: l.lote,
@@ -89,6 +91,11 @@ export default (config) => ({
         this.form.status_proceso = this.petitorioRaw.status_proceso || 'borrador';
         this.form.status_confirmacion = this.petitorioRaw.status_confirmacion || 'N';
         this.form.observacion = this.petitorioRaw.observacion || '';
+
+
+        const lotes = config.loteConCantidades[5] || [];
+
+        console.log('Lotes disponibles para el producto:', lotes);
 
         // Parsear insumos (vienen en JSON string desde la DB)
         try {

@@ -9,6 +9,9 @@ class Inventario extends Model
 {
     use HasFactory;
     protected $table = 'inventario';
+    protected $primaryKey = 'idInsumo';
+    public $incrementing = false;
+    public $timestamps = false;
     protected $fillable = [
         'idInsumo',
         'cant_atencion',

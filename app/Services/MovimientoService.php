@@ -41,19 +41,21 @@ class MovimientoService
     /**
      * Actualiza (o crea si no existe) el registro de stock actual.
      */
-    protected function actualizarStockActual(int $insumoId, string $zona, ?string $lote, int $cantidadMovida, string $tipoMovimiento): int
+    protected function actualizarStockActual(int $insumoId, string $zona, ?string $lote, int $cantidadMovida, string $tipoMovimiento, ?string $fechaVencimiento): int
     {
         $attributes = [
             'idInsumo' => $insumoId,
             'zona' => $zona,
-            'lote' => $lote // Será null si $lote es null
+            'lote' => $lote
         ];
 
-        // Busca o crea el registro. Si se crea, cant_stock será 0.
+        
         $stockEntry = Almacen::firstOrNew($attributes);
 
         if ($stockEntry->exists) {
             // Si el registro ya existe, actualiza el stock
+            // se agrego la varible vencimiento si es que existe
+            $stockEntry->fechaVencimiento = $fechaVencimiento;
             if ($tipoMovimiento === 'entrada') {
                 $stockEntry->cant_stock += $cantidadMovida;
             } else { // salida
@@ -65,6 +67,7 @@ class MovimientoService
             // Si es una entrada, el stock inicial es la cantidad movida.
             // Si es una salida, y no había stock, esto indica un problema
             // (pero la validación previa debería haberlo capturado).
+            $stockEntry->fechaVencimiento = $fechaVencimiento;
             if ($tipoMovimiento === 'entrada') {
                 $stockEntry->cant_stock = $cantidadMovida;
             } else {
@@ -129,6 +132,7 @@ class MovimientoService
                 if (isset($dataMovimiento['tipo_movimiento']) && $dataMovimiento['tipo_movimiento'] === 'entrada') {
                     $reglasBase['proveedor'] = 'required|string|max:100';
                     $reglasBase['factu_o_boleta'] = 'required|string|max:100';
+                    $reglasBase['fechaVencimiento'] = 'required|date_format:Y-m-d';
                 }
 
                 $validador = Validator::make($dataMovimiento, $reglasBase);
@@ -202,6 +206,7 @@ class MovimientoService
                         'observacion'     => $dataMov['observacion'],
                         'lote'            => $dataMov['lote'], // Puede ser null si no es requerido y no se proveyó
                         'proveedor'       => $dataMov['proveedor'] ?? null,
+                        'fechaVencimiento' => $dataMov['fechaVencimiento'] ?? null,
                     ]);
                     $idsMovimientosCreados[] = $movimientoGuardado->idMovimiento;
 
@@ -217,7 +222,8 @@ class MovimientoService
                         $almacenNombre,
                         $dataMov['lote'],
                         $dataMov['cant_movida'],
-                        $dataMov['tipo_movimiento']
+                        $dataMov['tipo_movimiento'],
+                        $dataMov['fechaVencimiento'] ?? null
                     );
                 }
                 DB::commit();
@@ -383,6 +389,7 @@ class MovimientoService
                 'cant_movida' => 'required|integer|min:1',
                 'observacion' => 'required|string|max:255',
                 'lote' => ($loteRequeridoParaInsumo && $movimiento->tipo_movimiento === 'entrada') ? 'required|string|max:100' : 'nullable|string|max:100',
+                'fechaVencimiento' => 'required|date_format:Y-m-d',
                 // El lote es requerido para salidas si el insumo lo es, pero podría no ser editable si la salida ya lo consumió.
                 // Por simplicidad, si es salida y se provee un lote, se actualiza.
                 // Si es salida y no se provee lote, pero el original tenía, se mantiene el original (o se valida que se provea).
@@ -488,9 +495,10 @@ class MovimientoService
                 'zona' => $movimiento->almacen,
                 'lote' => $loteParaStock // Usar el lote que finalmente tendrá el movimiento
             ];
-            $stockEntry = Almacen::firstWhere($atributosStock); // Buscamos por la clave única
+            $stockEntry = Almacen::firstWhere($atributosStock); // Buscamos por la clave únic
 
             if ($stockEntry) {
+                $fechaVencimiento = $datosValidados['fechaVencimiento'] ?? $movimiento->fechaVencimiento;
                 $stockEntry->cant_stock += $impactoNetoEnStock;
                 $stockEntry->fecha_guardado = Carbon::now(); // Actualizar marca de tiempo
                 $stockEntry->save();
@@ -590,7 +598,8 @@ class MovimientoService
                 $almacenNombre,
                 $loteDelMovimiento,
                 $cantidadOriginal,         // La cantidad del movimiento que se elimina
-                $tipoAjusteParaStock       // El tipo de ajuste INVERSO al original
+                $tipoAjusteParaStock,
+                null       // El tipo de ajuste INVERSO al original
             );
 
             // --- Eliminar el Registro del Movimiento ---

@@ -132,9 +132,47 @@ class PetitorioController extends Controller
      */
     public function show(Petitorio $petitorio)
     {
-        $petitorio->load('insumos'); // Carga la relación si la tienes definida
-        // La lógica para obtener los lotes está encapsulada en el método privado
-        $lotesConCantidadesPorInsumo = $this->getLotesParaPetitorio();
+        
+        $petitorio = Petitorio::findOrFail($petitorio->idpetitorio);
+
+        
+        $almacenNombre = 'principal';
+
+        $insumosControladosIds = Insumos::where('control_cebado', 'Y')->pluck('idInsumo')->toArray();
+
+        // If no controlled insumos are found, there's no stock to fetch
+        if (empty($insumosControladosIds)) {
+            Log::info("No insumos found with 'control_cebado' = 'Y'.");
+            return view('petitorio.show', compact('petitorio'))->with('lotesConCantidadesPorInsumo', []);
+        }
+
+        // Define the current period (start of the current month)
+        $year = Carbon::now()->year;
+        $month = Carbon::now()->month;
+        $periodoActual = Carbon::create($year, $month, 1)->startOfMonth();
+
+
+
+
+        $lotesConCantidades = Almacen::whereIn('idInsumo', $insumosControladosIds)
+            ->where('zona', $almacenNombre)
+            ->where('fecha_guardado', $periodoActual)
+            ->get([
+                'idInsumo',
+                'lote',
+                'cant_stock'
+            ]);
+
+        $lotesConCantidadesPorInsumo = [];
+        foreach ($lotesConCantidades as $item) {
+            $lotesConCantidadesPorInsumo[$item->idInsumo][] = [
+                'lote' => $item->lote,
+                'cantidad' => $item->cant_stock,
+            ];
+        }
+
+
+
 
         return view('petitorio.show', compact('petitorio','lotesConCantidadesPorInsumo'));
     }
@@ -144,10 +182,29 @@ class PetitorioController extends Controller
      */
     public function edit(Petitorio $petitorio)
     {
-        $petitorio->load('insumos'); // Carga la relación si la tienes definida
-        $lotesConCantidadesPorInsumo = $this->getLotesParaPetitorio();
+        $almacenNombre = 'PRINCIPAL';
 
-        return view('petitorio.edit', compact('petitorio','lotesConCantidadesPorInsumo'));
+        $insumosControladosIds = Insumos::pluck('idInsumo')->toArray();
+
+        if (empty($insumosControladosIds)) {
+            Log::info("No insumos found with 'control_cebado' = 'Y'.");
+            $lotesConCantidadesPorInsumo = [];
+        } else {
+            // OPCIÓN A: Stock actual (sin filtrar por fecha)
+            $lotesConCantidades = Almacen::whereIn('idInsumo', $insumosControladosIds)
+                ->get(['idInsumo', 'lote', 'cant_stock']);
+
+                
+            $lotesConCantidadesPorInsumo = [];
+            foreach ($lotesConCantidades as $item) {
+                $lotesConCantidadesPorInsumo[$item->idInsumo][] = [
+                    'lote' => $item->lote,
+                    'cantidad' => $item->cant_stock,
+                ];
+            }
+        }
+
+        return view('petitorio.edit', compact('petitorio', 'lotesConCantidadesPorInsumo'));
     }
 
     /**
@@ -164,15 +221,25 @@ class PetitorioController extends Controller
         ]);
 
         try {
-            DB::beginTransaction();
+            switch ($validated['status_proceso']) {
+                case 'rectificado':
+                    $insumos_cant_decoded = json_decode($validated['insumos_cant'], true);
+                    if (!is_array($insumos_cant_decoded)) {
+                        return response()->json(['message' => 'El campo insumos_cant no es un JSON válido.'], 422);
+                    }
 
-            // Prevenir que se procese un petitorio ya confirmado para evitar duplicar salidas de stock.
-            if ($petitorio->status_proceso === 'confirmado' && $validated['status_proceso'] === 'confirmado') {
-                return response()->json(['message' => 'Este petitorio ya fue confirmado y su stock ya fue procesado. No se puede volver a confirmar.'], 409); // 409 Conflict
-            }
+                    $petitorio->update([
+                        'fecha_servicio' => $validated['fecha_servicio'],
+                        'status_proceso' => $validated['status_proceso'],
+                        'status_confirmacion' => $validated['status_confirmacion'],
+                        'observacion' => $validated['observacion'],
+                        'insumos_cant' => json_encode($insumos_cant_decoded),
+                    ]);
 
-            // Si el estado es 'confirmado', procesar los movimientos de stock.
-            if ($validated['status_proceso'] === 'confirmado') {
+                    return response()->json(['message' => 'Petitorio actualizado correctamente.']);
+                    break;
+
+                case 'confirmado':
                     $insumos_cant_decoded = json_decode($validated['insumos_cant'], true);
                     if (!is_array($insumos_cant_decoded)) {
                         return response()->json(['message' => 'El campo insumos_cant no es un JSON válido.'], 422);
@@ -182,14 +249,13 @@ class PetitorioController extends Controller
                     $observacion = $fecha_actual->format('Y-m-d') . ' (I-II-III)';
                     $almacenNombre = 'principal';
 
-                    // Agrupar movimientos por insumo para llamar al servicio una vez por insumo
-                    $movimientosPorInsumo = [];
-
                     foreach ($insumos_cant_decoded as $item) {
                         $insumoId = $item['idProducto'] ?? null;
                         if (!$insumoId || empty($item['cantidad_salida']) || $item['cantidad_salida'] <= 0) {
                             continue;
                         }
+
+                        $movimientos_guardar = [];
 
                         if (($item['control_lote'] ?? 'N') === 'Y') {
                             $movimiento_lote = $item['lotes_asignados'] ?? null;
@@ -197,21 +263,21 @@ class PetitorioController extends Controller
                                 return response()->json(['message' => 'El campo lotes_asignados debe ser un arreglo para los insumos con control de lote.'], 422);
                             }
 
-                            foreach ($movimiento_lote as $loteAsignado) {
-                                if (empty($loteAsignado['lote']) || empty($loteAsignado['cantidad'])) {
+                            foreach ($movimiento_lote as $value) {
+                                if (!isset($value['lote']) || !isset($value['cantidad'])) {
                                     return response()->json(['message' => 'El campo lote y cantidad son obligatorios.'], 422);
                                 }
 
-                                $movimientosPorInsumo[$insumoId][] = [
-                                    'cant_movida' => $loteAsignado['cantidad'],
+                                $movimientos_guardar[] = [
+                                    'cant_movida' => $value['cantidad'],
                                     'tipo_movimiento' => 'salida',
                                     'fecha' => $fecha_actual->format('Y-m-d'),
                                     'observacion' => $observacion,
-                                    'lote' => $loteAsignado['lote'],
+                                    'lote' => $value['lote'],
                                 ];
                             }
                         } else {
-                            $movimientosPorInsumo[$insumoId][] = [
+                            $movimientos_guardar[] = [
                                 'cant_movida' => $item['cantidad_salida'],
                                 'tipo_movimiento' => 'salida',
                                 'fecha' => $fecha_actual->format('Y-m-d'),
@@ -219,75 +285,88 @@ class PetitorioController extends Controller
                                 'lote' => null,
                             ];
                         }
+                        $this->movimientoService->registrarNuevosMovimientos(
+                            $movimientos_guardar,
+                            $insumoId,
+                            $almacenNombre
+                        );
                     }
-                    // Ahora, iterar sobre los movimientos agrupados y llamar al servicio
-                    foreach ($movimientosPorInsumo as $insumoId => $movimientos) {
-                        $this->movimientoService->registrarNuevosMovimientos($movimientos, $insumoId, $almacenNombre);
+
+                    // Si deseas también actualizar el petitorio en estado "confirmado":
+                    $petitorio->update([
+                        'fecha_servicio' => $validated['fecha_servicio'],
+                        'status_proceso' => $validated['status_proceso'],
+                        'status_confirmacion' => 'Y',
+                        'observacion' => $validated['observacion'],
+                        'insumos_cant' => json_encode($insumos_cant_decoded),
+                    ]);
+
+                    return response()->json(['message' => 'Petitorio confirmado y movimientos registrados.']);
+                    break;
+
+                case 'cancelado':
+
+                    $insumos_cant_decoded = json_decode($validated['insumos_cant'], true);
+                    if (!is_array($insumos_cant_decoded)) {
+                        return response()->json(['message' => 'El campo insumos_cant no es un JSON válido.'], 422);
                     }
-                // Marcar el status_confirmacion como 'Y' para el estado confirmado
-                $validated['status_confirmacion'] = 'Y';
+
+                    $petitorio->update([
+                        'fecha_servicio' => $validated['fecha_servicio'],
+                        'status_proceso' => $validated['status_proceso'],
+                        'status_confirmacion' => $validated['status_confirmacion'],
+                        'observacion' => $validated['observacion'],
+                        'insumos_cant' => json_encode($insumos_cant_decoded),
+                    ]);
+
+                    return response()->json(['message' => 'Petitorio actualizado correctamente.']);
+                    break;
+
+                    
+                    break;
+
+
+
+                default:
+                    return response()->json(['message' => 'Estado no soportado.'], 400);
             }
-
-            // Actualizar el petitorio con los datos validados (y potencialmente modificados)
-            $petitorio->update($validated);
-
-            DB::commit();
-
-            return response()->json(['message' => 'Petitorio actualizado y movimientos procesados correctamente.']);
-
         } catch (\Exception $e) {
-            DB::rollBack();
             return response()->json(['message' => 'Error al actualizar el petitorio: ' . $e->getMessage()], 500);
-        }
-    }
-    public function destroy(Petitorio $petitorio)
-    {
-        try {
-            // Gracias al Route Model Binding, $petitorio ya es el modelo correcto.
-            // No es necesario volver a buscarlo.
-
-            if ($petitorio->status_proceso == 'confirmado') {
-                return response()->json(['message' => 'Acción denegada: No se puede eliminar un petitorio que ya ha sido confirmado y procesado.'], 422);
-            }
-
-            $petitorio->delete();
-
-            return response()->json(['message' => 'El petitorio ha sido eliminado exitosamente.'], 200);
-
-        } catch (\Exception $e) {
-            return response()->json(['message' => 'Error interno al intentar eliminar el petitorio: ' . $e->getMessage()], 500);
         }
     }
 
     /**
-     * Extrae la lógica duplicada para obtener los lotes de insumos controlados.
-     * @return array
+     * Remove the specified resource from storage.
      */
-    private function getLotesParaPetitorio(): array
+    public function destroy(Petitorio $petitorio)
     {
-        $almacenNombre = 'principal';
-        $insumosControladosIds = Insumos::where('control_cebado', 'Y')->pluck('idInsumo')->toArray();
+        try {
+         $petitorio = Petitorio::findOrFail($petitorio->idpetitorio);
 
-        if (empty($insumosControladosIds)) {
-            return [];
+        // Eliminar el petitorio
+        if(!$petitorio){
+             return redirect()->back()->with('error', 'No se pudo encontrar el petitorio.');
+            
         }
 
-        $periodoActual = Carbon::now()->startOfMonth();
+        if($petitorio->status_proceso == 'confirmado'){
 
-        $lotesConCantidades = Almacen::whereIn('idInsumo', $insumosControladosIds)
-            ->where('zona', $almacenNombre)
-            ->where('fecha_guardado', $periodoActual)
-            ->where('cant_stock', '>', 0) // Solo traer lotes con stock
-            ->get(['idInsumo', 'lote', 'cant_stock']);
+            return redirect()->back()->with('error', 'No se puede eliminar un petitorio confirmado.');
 
-        $lotesPorInsumo = [];
-        foreach ($lotesConCantidades as $item) {
-            $lotesPorInsumo[$item->idInsumo][] = [
-                'lote' => $item->lote,
-                'cantidad' => $item->cant_stock,
-            ];
+
         }
 
-        return $lotesPorInsumo;
-    }
+        $petitorio->delete();
+
+
+
+         return redirect()->back()->with('success', 'Se eliminó el petitorio exitosamente.');
+
+
+    } catch (\Exception $e) {
+
+        return redirect()->back()->with('error', 'No se pudo eliminar: ' . $e->getMessage());
+
+     
+    }}
 }

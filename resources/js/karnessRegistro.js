@@ -104,7 +104,8 @@ export default ( config ) => ({
             factu_o_boleta: '',
             observacion: '',
             lote: '',
-            proveedor: ''
+            proveedor: '',
+            fechaVencimiento: ''
         },
 
         isUpdatingMovement: false, 
@@ -333,7 +334,8 @@ export default ( config ) => ({
                                 if (element.lote && element.cant_stock > 0) { // Solo lotes con stock para el desplegable de salidas
                                     _lotesConStockTemp.push({
                                         lote: element.lote,
-                                        stock: element.cant_stock // O el nombre que uses en tu desplegable
+                                        stock: element.cant_stock,
+                                        fechaVencimiento: element.fechaVencimiento
                                     });
                                 }
                             } else {
@@ -440,13 +442,14 @@ export default ( config ) => ({
         this.newEntrada = {
             fecha: new Date().toISOString().slice(0,10),
             cantEntrada: '',
+            fechaVencimiento: new Date().toISOString().slice(0,10),
             factura: '',
             observacion: '',
             lote: '',
             proveedor: ''
         };
         this.newSalidas = [ // Iniciar con una fila vacía para salidas
-            { id: Date.now(), fecha: new Date().toISOString().slice(0,10), cantSaca: '', lote: '', observacion: '' }
+            { id: Date.now(), fecha: new Date().toISOString().slice(0,10),fechaVencimiento: new Date().toISOString().slice(0,10),  cantSaca: '', lote: '', observacion: '' }
         ];
         this.isSavingMovement = false;
         this.showCreateModal = true;
@@ -489,7 +492,9 @@ export default ( config ) => ({
          */
         isLoteRequiredForEntrada() {
             // Asegúrate que insumoActual exista y tenga la propiedad control_cebado
-            if (this.insumoActual && (this.insumoActual.control_cebado === 'Y')) {
+            // aqui siempre se podrá lote para que se pueda registrar las fechas de vencimiento
+            var condiciontds = true;
+            if (this.insumoActual && (this.insumoActual.control_cebado === 'Y') || condiciontds) {
                 return true;
             }
             return false;
@@ -534,7 +539,8 @@ export default ( config ) => ({
                         factu_o_boleta: entrada.factu_o_boleta, // Nombre de campo para el backend
                         observacion: entrada.observacion,
                         lote: entrada.lote,
-                        proveedor: entrada.proveedor
+                        proveedor: entrada.proveedor,
+                        fechaVencimiento: entrada.fechaVencimiento
                         // Otros campos que necesite tu API
                     });
                 }
@@ -799,6 +805,18 @@ export default ( config ) => ({
             // Copia otros campos editables
         };
 
+        // --- CORRECCIÓN ---
+        // La fecha de vencimiento no está en el movimiento, sino en el stock del lote.
+        // La buscamos en `stockPorLoteData` usando el lote del movimiento.
+        let fechaVencimientoDelLote = '';
+        if (movimiento.tipo_movimiento === 'entrada' && movimiento.lote) {
+            const loteInfo = this.stockPorLoteData.find(l => l.lote === movimiento.lote);
+            if (loteInfo && loteInfo.fechaVencimiento) {
+                fechaVencimientoDelLote = new Date(loteInfo.fechaVencimiento).toISOString().slice(0,10);
+            }
+        }
+        this.editingMovementData.fechaVencimiento = fechaVencimientoDelLote;
+
         this.isUpdatingMovement = false;
         this.showEditModal = true;
     },
@@ -867,7 +885,8 @@ export default ( config ) => ({
             // Solo enviar factura y proveedor si es una entrada y tienen valor o son relevantes
             ...(dataToUpdate.tipo_movimiento === 'entrada' && {
                  factu_o_boleta: dataToUpdate.factu_o_boleta,
-                 proveedor: dataToUpdate.proveedor
+                 proveedor: dataToUpdate.proveedor,
+                 fechaVencimiento: dataToUpdate.fechaVencimiento
             })
             // NO enviar tipo_movimiento, fk_insumos, almacen si no son editables
         };

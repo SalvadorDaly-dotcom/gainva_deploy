@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Insumos;
 
 class Petitorio extends Model
 {
@@ -21,5 +22,6 @@ class Petitorio extends Model
         'updated_at',
         'created_at'
     ];
+    
 
 }

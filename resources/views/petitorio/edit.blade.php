@@ -77,7 +77,7 @@
 
 
                                        
-                                            <div class="flex gap-2" x-show="['borrador','rectificado', 'confirmado', 'cancelado'].includes(form.status_proceso) && item.control_lote === 'Y' && Number(item.cantidad_salida) > 0">
+                                            <div class="flex gap-2" x-show="['borrador','rectificado', 'confirmado', 'cancelado'].includes(form.status_proceso) && Number(item.cantidad_salida) > 0">
                                                 <button type="button"
                                                         class="px-2 py-1 bg-yellow-400 hover:bg-yellow-500 text-black text-xs rounded shadow"
                                                         @click="abrirModalLote(item)">

@@ -380,7 +380,7 @@
                                                 class="w-full bg-blue-700 border-blue-600 rounded-md p-1.5 text-xs focus:ring-cyan-500 focus:border-cyan-500 appearance-none">
                                             <option value="">Seleccione un lote...</option>
                                             <template x-for="item in lotesDisponiblesParaSalida()" :key="item.lote">
-                                                <option :value="item.lote" x-text="`${item.lote} (Disp: ${item.stock})`"></option>
+                                                <option :value="item.lote" x-text="`${item.lote} (Disp: ${item.stock}) (${item.fechaVencimiento})`"></option>
                                             </template>
                                         </select>
                                     </template>
@@ -465,6 +465,13 @@
                         <div>
                             <label for="entrada_factura" class="block text-sm text-blue-300 mb-1">Factura/Boleta</label>
                             <input type="text" id="entrada_factura" x-model="newEntrada.factu_o_boleta" class="w-full bg-blue-700 border-blue-600 rounded-md p-2 text-sm focus:ring-cyan-500 focus:border-cyan-500">
+                        </div>
+                        {{-- Fecha Vencimiento--}}
+                        <div>
+                            <label for="entrada_fechaVencimiento" class="block text-sm text-blue-300 mb-1">fecha de vencimiento: <span class="text-red-400">*</span></label>
+                            <input type="date" id="entrada_fechaVencimiento" x-model="newEntrada.fechaVencimiento" 
+                            :min="minDateForCurrentMonth"
+                            class="w-full bg-blue-700 border-blue-600 rounded-md p-2 text-sm focus:ring-cyan-500 focus:border-cyan-500">
                         </div>
                         {{-- Observación --}}
                         <div>
@@ -599,6 +606,11 @@
                             <div>
                                 <label for="edit_factura_boleta" class="block text-sm text-blue-300 mb-1">Factura/Boleta</label>
                                 <input type="text" id="edit_factura_boleta" x-model="editingMovementData.factu_o_boleta" class="w-full bg-blue-700 border-blue-600 rounded-md p-2 text-sm focus:ring-cyan-500 focus:border-cyan-500">
+                            </div>
+                            <div>
+                                <label for="edit_fecha_vencimiento" class="block text-sm text-blue-300 mb-1">Fecha de Vencimiento <span class="text-red-400">*</span></label>
+                                <input type="date" id="edit_fecha_vencimiento" x-model="editingMovementData.fechaVencimiento"
+                                       class="w-full bg-blue-700 border-blue-600 rounded-md p-2 text-sm focus:ring-cyan-500 focus:border-cyan-500">
                             </div>
                             <div>
                                 <label for="edit_proveedor" class="block text-sm text-blue-300 mb-1">Proveedor</label>
