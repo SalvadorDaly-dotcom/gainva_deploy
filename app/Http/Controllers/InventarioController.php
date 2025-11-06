@@ -13,9 +13,33 @@ use Illuminate\Support\Facades\DB;
 
 class InventarioController extends Controller
 {
-    /**
-     * Display a listing of the resource (Original para la vista 'inventario.index').
-     */
+
+
+    public function updateInventario(Request $request, $idInventario) 
+    { 
+    
+        try {
+        
+        $Inventario = Inventario::where('idInsumo', $idInventario)->first();
+        
+        $request -> validate([
+            'cant_atencion' => 'sometimes|numeric|min:0',
+            'tipo_cantidad' => 'sometimes|in:d,s',
+        ]);
+
+        $Inventario->update($request->all());
+
+        return response()->json(['message' => 'Inventario actualizado correctamente.'], 200);
+
+            //code...
+        } catch (\Exception $e) {
+            return response()->json(['error' => 'Error al actualizar el inventario' . $e->getMessage()], 500);
+            
+
+    }
+    }
+
+
     public function index()
     {
         $fecha_actual = Carbon::now();

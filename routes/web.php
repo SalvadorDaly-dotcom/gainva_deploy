@@ -69,6 +69,9 @@ Route::group(['middleware' => 'auth'], function() {
     ])->middleware('permission:inventario.index');
 
 
+    Route::put('/inventario/actualizar/{idInventario}', [InventarioController::class, 'updateInventario']);
+
+
 
     Route::resource('movimiento_almacen', MovimientoController::class)->except([
         'show'
