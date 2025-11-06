@@ -23,7 +23,13 @@ Route::middleware('auth')->group(function () {
 
     // ✅ Ruta para cerrar sesión correctamente
     Route::post('logout', function () {
-        Auth::logout();
-        return redirect('/');
+    Auth::logout();
+    Session::invalidate();
+    Session::regenerateToken();
+    
+    return redirect('/');
     })->name('logout');
+
+
+
 });
